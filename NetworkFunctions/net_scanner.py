@@ -42,15 +42,26 @@ class NetScanner:
         self._THREADS = THREADS
         self._last_discovered_hosts = {}
         self._usable_host = get_usable_hosts(self.interface)
-        
-        
-    # Scanning helper functions
-    def ping(self, host, isWindows = platform.system().lower() == "windows"):
-        param = "-n" if isWindows else "-c"
-        command = ["ping", param, "4", host]
-        result = subprocess.call(command)
 
-        return True if result == 0 else False
+
+    # Scanning helper functions
+    def ping(self, host, isWindows=platform.system().lower() == "windows"):
+        param = "-n" if isWindows else "-c"
+
+        command = ["ping", param, "2", host]
+
+        try:
+            result = subprocess.run(
+                command,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3
+            )
+
+            return result.returncode == 0
+
+        except subprocess.TimeoutExpired:
+            return False
 
     def get_mac(self, ip):
         arp = scapy.ARP(pdst=ip)
@@ -67,16 +78,16 @@ class NetScanner:
 
     def _resolve_hostnames(self):
         print("[*] Resolving hostnames...")
-            
+
         with ThreadPoolExecutor(
             max_workers=self._THREADS
         ) as executor:
-    
+
             futures = [
                 executor.submit(host.resolve_hostname)
                 for host in self._last_discovered_hosts.values()
             ]
-    
+
             for future in as_completed(futures):
                 future.result()
 
@@ -88,12 +99,14 @@ class NetScanner:
         for host in self._usable_host:
             isUp = self.ping(host, isWindows=isWindows)
             if isUp:
-                self._last_discovered_hosts[host] = Host(
-                                                        ip=host, 
-                                                        mac=self.get_mac(host)
-                                                    )
+                if not self._last_discovered_hosts[host]: # Update only if it doesnt exist
+                    self._last_discovered_hosts[host] = Host(
+                                                            ip=host,
+                                                            mac=self.get_mac(host)
+                                                        )
+                self._print_last_hosts_table()
         self._resolve_hostnames()
-        
+
 
     def scan(self, hosts, update=False):
         arp_request = scapy.ARP(pdst=hosts)
@@ -130,11 +143,11 @@ class NetScanner:
 
     def get_last_hosts(self):
         return self._last_discovered_hosts
-    
+
     def _print_last_hosts_table(self):
         from rich.console import Console
         from rich.table import Table
-        
+
         table = Table(
             title="Hosts Found",
             show_lines=True
@@ -187,11 +200,11 @@ if __name__ == "__main__":
 
         scanner.scan(hosts)
         scanner._print_last_hosts_table()
-        
+
         print("[*] Refreshing with an arp scan the network results...")
         scanner.scan(hosts, update=True)
         scanner._print_last_hosts_table()
-        
+
         print("[*] Doing a ping sweep that updates the results...")
         scanner.pingSweep(update=True)
         scanner._print_last_hosts_table()

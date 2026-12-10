@@ -4,6 +4,7 @@ import ifaddr
 import os
 from dotenv import load_dotenv
 from pathlib import Path
+import time
 
 
 class NetworkInterface:
@@ -58,6 +59,7 @@ def get_usable_hosts(interface: NetworkInterface):
 
 # Function to make an API request and return a device's manufacturer by MAC address
 def get_vendor_from_mac_add(mac_address: str) -> str:
+    time.sleep(0.5) # Limiter for requests per second
     dotenv_path = Path('../.env')
     load_dotenv(dotenv_path=dotenv_path)
     api_key = os.getenv('MAC_VENDOR_API')
