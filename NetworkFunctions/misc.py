@@ -1,6 +1,7 @@
 import ipaddress
 import requests
 import ifaddr
+import json
 import os
 from dotenv import load_dotenv
 from pathlib import Path
@@ -83,3 +84,13 @@ if __name__ == "__main__":
 
     for ip in get_usable_hosts(interface):
         print(ip)
+
+def load_ports(protocol):
+    path = os.path.join("ports", f"{protocol}_ports.json")
+
+    with open(path, "r") as file:
+        data = json.load(file)
+
+    return {int(port): service for port, service in data.items()}
+
+
